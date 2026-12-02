@@ -9,6 +9,7 @@ dependencies = [
     "automation-server-client",
     "q-haderslev-vbo",
     "q-insubiz",
+    "q-outlook-api",
     "playwright==1.60.0",
 ]
 
@@ -42,6 +43,8 @@ q-insubiz = {
     branch = "main",
 }
 
+
+q-outlook-api = { git = "https://github.com/haderslev-rpa/q-outlook-api.git", branch = "main" }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -33,6 +33,8 @@ from q_insubiz.functionality.skader import (
     send_skade_til_easy,
 )
 from q_insubiz.models import SendSkadeTilEasyResultat
+from q_outlook_api.functionality.mail_api import send_mail
+from configuration import MAILAFSENDER, MAILMODTAGER, MAIL_EMNE_PREFIX, MAILTEKST_MISSING_JOB
 
 
 logger = logging.getLogger(__name__)
@@ -180,10 +182,25 @@ async def behandel_page(
             print()
             return
 
-        resultat = await send_skade_til_easy(
-            api_client=api_client,
-            skade_id=skade_id,
-        )
+        try:
+            resultat = await send_skade_til_easy(
+                api_client=api_client,
+                skade_id=skade_id,
+            )
+        except Exception as error:
+            if not _er_missing_easy_claim_part_job(error):
+                raise
+            _send_mail_om_missing_job(skade_nr=skade_nr)
+            _registrer_state(
+                data=data,
+                item=item,
+                state=STATE_SAG_ALLEREDE_AFSLUTTET,
+            )
+            logger.warning(
+                "Skade %s (%s) overdraget til manuel EASY-behandling.",
+                skade_nr, skade_id,
+            )
+            return
 
         _valider_easy_resultat(
             resultat=resultat,
@@ -633,6 +650,38 @@ def _normaliser_feltnavn(value: str) -> str:
 
     return " ".join(normalized_value.split())
 
+
+
+
+def _er_missing_easy_claim_part_job(error: BaseException) -> bool:
+    """Genkend kun den konkrete valideringsfejl, også i exception chain."""
+    current = error
+    seen = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        message = str(current).casefold()
+        if "missingeasyclaimpartjob" in message:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _send_mail_om_missing_job(*, skade_nr: str) -> None:
+    """Send reel mail; ved fejl må itemet ikke markeres Completed."""
+    mail = {
+        "subject": f"{MAIL_EMNE_PREFIX}: {skade_nr}",
+        "body": MAILTEKST_MISSING_JOB,
+        "to": [MAILMODTAGER],
+        "cc": [],
+        "bcc": [],
+    }
+    try:
+        send_mail(MAILAFSENDER, mail)
+    except Exception as error:
+        raise WorkItemError(
+            f"Mail om MissingEasyClaimPartJob kunne ikke sendes for skade {skade_nr}: {error}"
+        ) from error
+    logger.info("Mail om MissingEasyClaimPartJob sendt for skade %s.", skade_nr)
 
 __all__ = [
     "behandel_page",

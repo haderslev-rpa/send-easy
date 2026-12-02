@@ -201,3 +201,13 @@ __all__ = [
     "UNDERTYPE_FELTER",
     "get_headless",
 ]
+
+# Mail ved MissingEasyClaimPartJob
+MAILAFSENDER = "dirxfb@haderslev.dk"
+MAILMODTAGER = "forsikring@haderslev.dk"
+MAIL_EMNE_PREFIX = "Skade nr"
+MAILTEKST_MISSING_JOB = (
+    'Kan ikke sende denne skade til EASY, der kommer en popup med "Du kan ikke sende denne skade af følgende årsag:\n'
+    'MissingEasyClaimPartJob".\n\n'
+    'Sagen skal håndteres manuelt herfra.\n'
+)
